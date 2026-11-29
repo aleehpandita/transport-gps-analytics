@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchVehicleRoute, fetchVehicles } from '../lib/apiClient'
 import { usePlayback } from '../hooks/usePlayback'
 import { cancunToday, formatClock, formatDayLabel, formatDuration, shiftDate, toTimestamp } from '../lib/time'
@@ -99,6 +99,26 @@ export function HistoryView({ user, initialVehicleId, initialDate, onLogout }: H
     }
   }, [trips])
 
+  const mapRef = useRef<HTMLElement>(null)
+  const tripsRef = useRef<HTMLDivElement>(null)
+
+  // Celular: botón flotante "Ver viajes" mientras la lista quede más abajo de lo que se ve.
+  // Se esconde en cuanto la lista asoma en pantalla o si ya se bajó más allá de ella.
+  const [tripsBelow, setTripsBelow] = useState(false)
+  useEffect(() => {
+    const list = tripsRef.current
+    if (!list) return
+    const observer = new IntersectionObserver(([entry]) => {
+      setTripsBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0)
+    })
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [visibleTrips.length])
+
+  function scrollToTrips() {
+    tripsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   function selectTrip(tripId: number) {
     const trip = trips.find((t) => t.id === tripId)
     if (!trip) return
@@ -106,6 +126,11 @@ export function HistoryView({ user, initialVehicleId, initialDate, onLogout }: H
     setSelectedTripId(deselect ? null : tripId)
     playback.setPlaying(false)
     if (!deselect) playback.seek(toTimestamp(trip.started_at))
+
+    // En el celular la lista va debajo del mapa: al elegir un viaje se sube al mapa para verlo
+    if (!deselect && !window.matchMedia('(min-width: 1024px)').matches) {
+      mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 
   // Teclado: espacio reproduce o pausa; flechas mueven un minuto
@@ -193,10 +218,15 @@ export function HistoryView({ user, initialVehicleId, initialDate, onLogout }: H
         </div>
       </div>
 
-      <div className="grid flex-1 lg:min-h-0 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className="flex max-h-[50vh] min-h-0 flex-col border-b border-line lg:max-h-none lg:border-r lg:border-b-0">
+      {/* Celular: resumen arriba, luego el mapa y la lista de viajes al final, con su propio
+          scroll y altura máxima (pueden ser muchos). Antes la lista iba arriba del mapa y su
+          scroll atrapaba el dedo: no se podía bajar al mapa.
+          Escritorio: resumen y lista a la izquierda (la lista con su scroll), mapa a
+          la derecha. */}
+      <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)]">
+        <div className="border-b border-line lg:col-start-1 lg:row-start-1 lg:border-r">
           {route && trips.length > 0 && (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-line px-4 py-4 text-sm lg:px-5">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-4 text-sm lg:px-5">
               <div>
                 <dt className="text-ink-muted">Viajes</dt>
                 <dd className="text-xl font-semibold tabular-nums">{summary.trips}</dd>
@@ -218,79 +248,91 @@ export function HistoryView({ user, initialVehicleId, initialDate, onLogout }: H
             </dl>
           )}
 
-          <div className="min-h-0 flex-1 overflow-auto">
-            {state.status === 'loading' && <p className="px-5 py-6 text-sm text-ink-muted">Cargando el recorrido…</p>}
+          {state.status === 'loading' && <p className="px-5 py-6 text-sm text-ink-muted">Cargando el recorrido…</p>}
 
-            {state.status === 'error' && (
-              <p role="alert" className="m-4 rounded-md border border-late/40 bg-late/10 px-3 py-2 text-sm text-late">
-                No se pudo cargar el recorrido ({state.message}). Revisa que Laravel esté corriendo y vuelve a intentar.
-              </p>
-            )}
+          {state.status === 'error' && (
+            <p role="alert" className="m-4 rounded-md border border-late/40 bg-late/10 px-3 py-2 text-sm text-late">
+              No se pudo cargar el recorrido ({state.message}). Revisa que Laravel esté corriendo y vuelve a intentar.
+            </p>
+          )}
 
-            {route && points.length === 0 && (
-              <div className="px-5 py-6 text-sm">
-                <p>{vehicleName} no tiene posiciones el {formatDayLabel(date)}.</p>
-                <button
-                  type="button"
-                  onClick={() => setDate(shiftDate(date, -1))}
-                  className="mt-3 rounded-md border border-line px-3 py-1.5 hover:bg-surface-raised"
-                >
-                  Ver el día anterior
-                </button>
-              </div>
-            )}
+          {route && points.length === 0 && (
+            <div className="px-5 py-6 text-sm">
+              <p>{vehicleName} no tiene posiciones el {formatDayLabel(date)}.</p>
+              <button
+                type="button"
+                onClick={() => setDate(shiftDate(date, -1))}
+                className="mt-3 rounded-md border border-line px-3 py-1.5 hover:bg-surface-raised"
+              >
+                Ver el día anterior
+              </button>
+            </div>
+          )}
 
-            {route && points.length > 0 && trips.length === 0 && (
-              <p className="px-5 py-6 text-sm text-ink-muted">
-                Hay posiciones pero ningún viaje armado todavía. El Trip Builder corre cada 10 minutos.
-              </p>
-            )}
+          {route && points.length > 0 && trips.length === 0 && (
+            <p className="px-5 py-6 text-sm text-ink-muted">
+              Hay posiciones pero ningún viaje armado todavía. El Trip Builder corre cada 10 minutos.
+            </p>
+          )}
+        </div>
 
-            {visibleTrips.length > 0 && (
-              <ol>
-                {visibleTrips.map((trip) => {
-                  const selected = trip.id === selectedTripId
-                  const playingThis = trip.id === playingTripId
+        <div
+          ref={tripsRef}
+          className="order-last max-h-[70vh] scroll-mt-2 overflow-y-auto lg:order-none lg:col-start-1 lg:row-start-2 lg:max-h-none lg:min-h-0 lg:overflow-auto lg:border-r lg:border-line"
+        >
+          {visibleTrips.length > 0 && (
+            <h2 className="sticky top-0 z-10 border-b border-line bg-surface px-4 pt-4 pb-2 text-sm font-semibold lg:hidden">
+              Viajes del día ({visibleTrips.length})
+            </h2>
+          )}
+          {visibleTrips.length > 0 && (
+            <ol>
+              {visibleTrips.map((trip) => {
+                const selected = trip.id === selectedTripId
+                const playingThis = trip.id === playingTripId
 
-                  return (
-                    <li key={trip.id}>
-                      <button
-                        type="button"
-                        onClick={() => selectTrip(trip.id)}
-                        aria-pressed={selected}
-                        className={`relative w-full border-b border-line px-4 py-3 text-left lg:px-5 ${
-                          selected ? 'bg-surface-raised' : 'hover:bg-surface-raised/60'
-                        }`}
-                      >
-                        {(selected || playingThis) && (
-                          <span className="absolute inset-y-0 left-0 w-1 bg-ok" aria-hidden="true" />
-                        )}
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="font-medium tabular-nums">
-                            {formatClock(trip.started_at)} a {formatClock(trip.ended_at)}
-                          </span>
-                          <span className="text-xs text-ink-muted tabular-nums">
-                            {trip.distance_km.toFixed(1)} km, {formatDuration(trip.duration_seconds)}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 text-sm text-ink-muted">{tripLabel(trip)}</div>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
+                return (
+                  <li key={trip.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectTrip(trip.id)}
+                      aria-pressed={selected}
+                      className={`relative w-full border-b border-line px-4 py-3 text-left lg:px-5 ${
+                        selected ? 'bg-surface-raised' : 'hover:bg-surface-raised/60'
+                      }`}
+                    >
+                      {(selected || playingThis) && (
+                        <span className="absolute inset-y-0 left-0 w-1 bg-ok" aria-hidden="true" />
+                      )}
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-medium tabular-nums">
+                          {formatClock(trip.started_at)} a {formatClock(trip.ended_at)}
+                        </span>
+                        <span className="text-xs text-ink-muted tabular-nums">
+                          {trip.distance_km.toFixed(1)} km, {formatDuration(trip.duration_seconds)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-sm text-ink-muted">{tripLabel(trip)}</div>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
 
-            {hiddenCount > 0 || showShort ? (
-              <label className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm text-ink-muted lg:px-5">
-                <input type="checkbox" checked={showShort} onChange={(e) => setShowShort(e.target.checked)} className="accent-ok" />
-                Mostrar movimientos de menos de {SHORT_TRIP_KM} km{hiddenCount > 0 ? ` (${hiddenCount})` : ''}
-              </label>
-            ) : null}
-          </div>
-        </aside>
+          {hiddenCount > 0 || showShort ? (
+            <label className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm text-ink-muted lg:px-5">
+              <input type="checkbox" checked={showShort} onChange={(e) => setShowShort(e.target.checked)} className="accent-ok" />
+              Mostrar movimientos de menos de {SHORT_TRIP_KM} km{hiddenCount > 0 ? ` (${hiddenCount})` : ''}
+            </label>
+          ) : null}
+        </div>
 
-        <section className="flex min-h-[70vh] flex-col lg:min-h-0" aria-label="Mapa del recorrido">
+        <section
+          ref={mapRef}
+          className="flex min-h-[65vh] scroll-mt-2 flex-col border-b border-line lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:border-b-0"
+          aria-label="Mapa del recorrido"
+        >
           <div className="relative min-h-0 flex-1">
             <RouteMap
               points={points}
@@ -323,6 +365,20 @@ export function HistoryView({ user, initialVehicleId, initialDate, onLogout }: H
           )}
         </section>
       </div>
+
+      {/* Solo celular: atajo a la lista de viajes, que queda debajo del mapa */}
+      {visibleTrips.length > 0 && tripsBelow && (
+        <button
+          type="button"
+          onClick={scrollToTrips}
+          className="fixed bottom-5 left-1/2 z-[1100] flex -translate-x-1/2 items-center gap-2 rounded-full bg-ok px-5 py-3 text-base font-semibold whitespace-nowrap text-black shadow-lg shadow-black/30 lg:hidden"
+        >
+          {visibleTrips.length === 1 ? 'Ver el viaje' : `Ver los ${visibleTrips.length} viajes`}
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 5v14 M6 13l6 6 6-6" />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }
