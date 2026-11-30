@@ -19,6 +19,8 @@ class Vehicle extends Model
         'model',
         'icon',
         'color',
+        'fuel_type',
+        'fuel_tank_liters',
         'active',
     ];
 
@@ -30,8 +32,14 @@ class Vehicle extends Model
     // Color en formato #rrggbb
     public const COLOR_RULE = 'regex:/^#[0-9a-fA-F]{6}$/';
 
+    // Combustible de la unidad (módulo de Combustible)
+    public const FUEL_GASOLINE = 'gasoline';
+    public const FUEL_DIESEL = 'diesel';
+    public const FUEL_TYPES = [self::FUEL_GASOLINE, self::FUEL_DIESEL];
+
     protected $casts = [
         'active' => 'boolean',
+        'fuel_tank_liters' => 'decimal:1',
     ];
 
     // Placas siempre en mayúsculas y sin espacios a los lados; vacías = null
@@ -58,6 +66,11 @@ class Vehicle extends Model
     public function latestPosition(): HasOne
     {
         return $this->hasOne(Position::class)->latestOfMany('device_time');
+    }
+
+    public function fuelLoads(): HasMany
+    {
+        return $this->hasMany(FuelLoad::class);
     }
 
     public function trips(): HasMany

@@ -171,6 +171,22 @@ class User extends Authenticatable
             && (bool) Company::whereKey($companyId)->value('operation_module');
     }
 
+    /**
+     * Módulo de Combustible de la empresa que ve. Igual que Operación: un admin sin
+     * "Ver como" lo ve todo; en "Ver como", lo que tenga contratado el cliente.
+     */
+    public function hasFuelModule(): bool
+    {
+        if ($this->isAdmin() && $this->actingCompanyId() === null) {
+            return true;
+        }
+
+        $companyId = $this->visibleCompanyId();
+
+        return $companyId !== null
+            && (bool) Company::whereKey($companyId)->value('fuel_module');
+    }
+
     public function canSeeVehicle(Vehicle $vehicle): bool
     {
         return $this->visibleVehicles()->whereKey($vehicle->id)->exists();

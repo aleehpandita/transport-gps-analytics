@@ -72,6 +72,8 @@ class VehicleAdminController extends Controller
             'model' => ['nullable', 'string', 'max:60'],
             'icon' => ['sometimes', Rule::in(Vehicle::ICONS)],
             'color' => ['sometimes', 'nullable', Vehicle::COLOR_RULE],
+            'fuel_type' => ['sometimes', 'nullable', Rule::in(Vehicle::FUEL_TYPES)],
+            'fuel_tank_liters' => ['sometimes', 'nullable', 'numeric', 'min:10', 'max:1500'],
             'active' => ['sometimes', 'boolean'],
             'company_id' => ['sometimes', 'nullable', 'integer', Rule::exists('companies', 'id')],
         ]);

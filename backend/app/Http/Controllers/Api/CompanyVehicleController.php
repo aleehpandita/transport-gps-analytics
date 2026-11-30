@@ -42,6 +42,8 @@ class CompanyVehicleController extends Controller
             'plate' => ['sometimes', 'nullable', 'string', 'max:20'],
             'icon' => ['sometimes', Rule::in(Vehicle::ICONS)],
             'color' => ['sometimes', 'nullable', Vehicle::COLOR_RULE],
+            'fuel_type' => ['sometimes', 'nullable', Rule::in(Vehicle::FUEL_TYPES)],
+            'fuel_tank_liters' => ['sometimes', 'nullable', 'numeric', 'min:10', 'max:1500'],
         ]);
 
         $vehicle->update($validated);

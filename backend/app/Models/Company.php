@@ -24,6 +24,7 @@ class Company extends Model
         'plan',
         'monthly_price',
         'operation_module',
+        'fuel_module',
         'status',
         'notes',
     ];
@@ -31,6 +32,7 @@ class Company extends Model
     protected $casts = [
         'monthly_price' => 'decimal:2',
         'operation_module' => 'boolean',
+        'fuel_module' => 'boolean',
     ];
 
     public function vehicles(): HasMany
@@ -55,5 +57,14 @@ class Company extends Model
     public function hasOperationModule(): bool
     {
         return (bool) $this->operation_module;
+    }
+
+    /**
+     * Contrató el módulo de Combustible (bitácora de cargas, rendimiento real y consumo
+     * estimado por unidad). Sin él, la empresa no ve la pestaña Combustible.
+     */
+    public function hasFuelModule(): bool
+    {
+        return (bool) $this->fuel_module;
     }
 }

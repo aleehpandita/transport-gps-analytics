@@ -107,6 +107,7 @@ class CompanyController extends Controller
             'plan' => ['nullable', 'string', 'max:50'],
             'monthly_price' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'operation_module' => ['sometimes', 'boolean'],
+            'fuel_module' => ['sometimes', 'boolean'],
             'status' => ['sometimes', Rule::in(Company::STATUSES)],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -125,6 +126,7 @@ class CompanyController extends Controller
             'plan' => $company->plan,
             'monthly_price' => $company->monthly_price !== null ? (float) $company->monthly_price : null,
             'operation_module' => $company->hasOperationModule(),
+            'fuel_module' => $company->hasFuelModule(),
             'status' => $company->status,
             'notes' => $company->notes,
             'created_at' => $company->created_at?->toIso8601String(),
