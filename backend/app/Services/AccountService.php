@@ -80,6 +80,8 @@ class AccountService
             'model' => $vehicle->model,
             'icon' => $vehicle->icon ?? Vehicle::ICON_VAN,
             'color' => $vehicle->color,
+            'fuel_type' => $vehicle->fuel_type,
+            'fuel_tank_liters' => $vehicle->fuel_tank_liters !== null ? (float) $vehicle->fuel_tank_liters : null,
             'active' => (bool) $vehicle->active,
             'traccar_device_id' => $vehicle->traccar_device_id,
             'last_report_at' => $last ? Carbon::parse($last)->toIso8601String() : null,

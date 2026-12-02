@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\CompanyUserController;
 use App\Http\Controllers\Api\CompanyVehicleController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\FleetReportController;
+use App\Http\Controllers\Api\FuelLoadController;
 use App\Http\Controllers\Api\GeofenceController;
 use App\Http\Controllers\Api\LiveVehicleController;
 use App\Http\Controllers\Api\OperationController;
@@ -55,6 +56,16 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/operations', [OperationController::class, 'index']);
     Route::post('/trip-reviews', [TripReviewController::class, 'store']);
+
+    // Módulo de Combustible: bitácora de cargas (el controlador revisa el módulo y permisos).
+    // Editar es POST y no PATCH para que pueda llevar la foto del ticket.
+    Route::prefix('fuel-loads')->group(function () {
+        Route::get('/', [FuelLoadController::class, 'index']);
+        Route::post('/', [FuelLoadController::class, 'store']);
+        Route::post('/{fuelLoad}', [FuelLoadController::class, 'update']);
+        Route::delete('/{fuelLoad}', [FuelLoadController::class, 'destroy']);
+        Route::get('/{fuelLoad}/photo', [FuelLoadController::class, 'photo']);
+    });
 
     // Solo administradores (lo revisa el controlador)
     Route::post('/places', [PlaceController::class, 'store']);
