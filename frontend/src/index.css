@@ -83,3 +83,11 @@ body {
   display: none;
 }
 
+
+/* Filas que se deslizan de lado (pestañas en celular) sin barra de scroll visible */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

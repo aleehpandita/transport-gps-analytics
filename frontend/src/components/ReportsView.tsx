@@ -156,17 +156,21 @@ export function ReportsView({ user, onLogout }: ReportsViewProps) {
 
       <PeriodFilters vehicles={vehicles} vehicleId={vehicleId} onVehicleChange={setVehicleId} period={period} />
 
-      {/* Pestañas: en celular se deslizan de lado */}
-      <div className="overflow-x-auto border-b border-line px-4 lg:px-6">
-        <div role="tablist" aria-label="Tipo de reporte" className="flex gap-1">
+      {/* Pestañas: en celular se deslizan de lado. Solo de lado: sin scroll vertical,
+          sin arrastrar la página y sin que nada sobresalga hacia abajo (eso causaba el brinco en iOS). */}
+      <div className="no-scrollbar touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-line">
+        <div role="tablist" aria-label="Tipo de reporte" className="flex w-max gap-1 px-4 lg:px-6">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${
+              onClick={(e) => {
+                setTab(t.id)
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+              }}
+              className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${
                 tab === t.id ? 'border-ok text-ink' : 'border-transparent text-ink-muted hover:text-ink'
               }`}
             >
@@ -236,7 +240,7 @@ export function ReportsView({ user, onLogout }: ReportsViewProps) {
         )}
       </div>
 
-      <main className="flex-1 overflow-x-auto px-4 py-4 lg:px-6">
+      <main className="flex-1 overflow-x-auto overscroll-x-contain px-4 py-4 lg:px-6">
         {needsCompany ? (
           <p className="rounded-md border border-line px-4 py-3 text-sm text-ink-muted">
             Este reporte es de cada cliente. Entra a{' '}
