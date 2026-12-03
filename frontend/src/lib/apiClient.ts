@@ -304,16 +304,24 @@ export const fetchCompanyVehicles = (signal?: AbortSignal) =>
 export const updateCompanyVehicle = (id: number, input: Partial<VehicleEditInput>) =>
   sendJson<{ data: AdminVehicle }>('PATCH', `/company/vehicles/${id}`, input).then((r) => r.data)
 
-export const createAdminUser = (companyId: number, input: { name: string; email: string; role: CompanyRole }) =>
+export const createAdminUser = (companyId: number, input: NewUserInput) =>
   postJson<{ data: AccountUser }>(`/admin/companies/${companyId}/users`, input).then((r) => r.data)
 
 export const updateAdminUser = (id: number, input: { name?: string; role?: CompanyRole }) =>
   sendJson<{ data: AccountUser }>('PATCH', `/admin/users/${id}`, input).then((r) => r.data)
 
-export const resetAdminUserPassword = (id: number) =>
-  postJson<{ data: AccountUser }>(`/admin/users/${id}/reset-password`).then((r) => r.data)
+export const resetAdminUserPassword = (id: number, password: string) =>
+  postJson<{ data: AccountUser }>(`/admin/users/${id}/reset-password`, { password }).then((r) => r.data)
 
 export const deleteAdminUser = (id: number) => sendJson<{ message: string }>('DELETE', `/admin/users/${id}`)
+
+// Alta de un usuario: la contraseña la escribe quien lo da de alta
+export interface NewUserInput {
+  name: string
+  email: string
+  role: CompanyRole
+  password: string
+}
 
 // El admin ve el panel como una empresa; null regresa a ver todo
 export const viewAsCompany = (companyId: number | null) =>
@@ -323,14 +331,14 @@ export const viewAsCompany = (companyId: number | null) =>
 export const fetchCompanyUsers = (signal?: AbortSignal) =>
   getJson<Collection<AccountUser>>('/company/users', signal).then((r) => r.data)
 
-export const createCompanyUser = (input: { name: string; email: string; role: CompanyRole }) =>
+export const createCompanyUser = (input: NewUserInput) =>
   postJson<{ data: AccountUser }>('/company/users', input).then((r) => r.data)
 
 export const updateCompanyUser = (id: number, input: { name?: string; role?: CompanyRole }) =>
   sendJson<{ data: AccountUser }>('PATCH', `/company/users/${id}`, input).then((r) => r.data)
 
-export const resetCompanyUserPassword = (id: number) =>
-  postJson<{ data: AccountUser }>(`/company/users/${id}/reset-password`).then((r) => r.data)
+export const resetCompanyUserPassword = (id: number, password: string) =>
+  postJson<{ data: AccountUser }>(`/company/users/${id}/reset-password`, { password }).then((r) => r.data)
 
 export const deleteCompanyUser = (id: number) => sendJson<{ message: string }>('DELETE', `/company/users/${id}`)
 

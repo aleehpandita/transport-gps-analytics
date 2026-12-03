@@ -49,6 +49,8 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
           id="login-email"
           type="email"
           autoComplete="username"
+          autoCapitalize="off"
+          autoCorrect="off"
           required
           autoFocus
           value={email}

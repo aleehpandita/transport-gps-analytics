@@ -6,7 +6,6 @@ use App\Models\Company;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * Altas de usuarios y resúmenes de unidades para administrar empresas. Lo usan el panel
@@ -18,36 +17,30 @@ class AccountService
     // reportar es normal. Más que eso ya es un equipo que hay que revisar.
     public const NO_SIGNAL_HOURS = 24;
 
-    /**
-     * Da de alta un usuario con una contraseña temporal. La contraseña se regresa en
-     * claro una sola vez para entregársela; en la base queda cifrada.
-     *
-     * @return array{0: User, 1: string}
-     */
-    public function createUser(?Company $company, string $name, string $email, string $role): array
-    {
-        $password = $this->temporaryPassword();
+    // Reglas de la contraseña que escribe quien da de alta o cambia la contraseña
+    public const PASSWORD_RULES = ['required', 'string', 'min:8', 'max:100'];
 
-        $user = User::create([
+    /**
+     * Da de alta un usuario con la contraseña que escribió quien lo da de alta. En la base
+     * queda cifrada.
+     */
+    public function createUser(?Company $company, string $name, string $email, string $role, string $password): User
+    {
+        return User::create([
             'company_id' => $company?->id,
             'name' => $name,
             'email' => strtolower(trim($email)),
             'password' => $password,
             'role' => $role,
         ]);
-
-        return [$user, $password];
     }
 
     /**
-     * Nueva contraseña temporal para quien olvidó la suya.
+     * Cambia la contraseña de un usuario por la que escribió el admin o el dueño.
      */
-    public function resetPassword(User $user): string
+    public function setPassword(User $user, string $password): void
     {
-        $password = $this->temporaryPassword();
         $user->update(['password' => $password]);
-
-        return $password;
     }
 
     public function userRow(User $user): array
@@ -88,13 +81,5 @@ class AccountService
             // never: nunca ha reportado; ok: reportó en el último día; no_signal: más de un día
             'signal' => $last === null ? 'never' : ($hours > self::NO_SIGNAL_HOURS ? 'no_signal' : 'ok'),
         ];
-    }
-
-    /**
-     * 12 caracteres sin símbolos para que se pueda dictar por teléfono o WhatsApp.
-     */
-    protected function temporaryPassword(): string
-    {
-        return Str::password(12, symbols: false);
     }
 }

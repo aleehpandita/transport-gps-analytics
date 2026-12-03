@@ -14,9 +14,9 @@ use Illuminate\Validation\Rule;
  * de otra empresa: todo parte de su company_id.
  *
  *   GET    /api/company/users
- *   POST   /api/company/users                      {name, email, role}
+ *   POST   /api/company/users                      {name, email, role, password}
  *   PATCH  /api/company/users/{user}               {name?, role?}
- *   POST   /api/company/users/{user}/reset-password
+ *   POST   /api/company/users/{user}/reset-password {password}
  *   DELETE /api/company/users/{user}
  */
 class CompanyUserController extends Controller
@@ -38,16 +38,18 @@ class CompanyUserController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')],
             'role' => ['required', Rule::in(User::COMPANY_ROLES)],
+            'password' => AccountService::PASSWORD_RULES,
         ]);
 
-        [$user, $password] = $this->accounts->createUser(
+        $user = $this->accounts->createUser(
             $request->user()->company,
             $validated['name'],
             $validated['email'],
             $validated['role'],
+            $validated['password'],
         );
 
-        return response()->json(['data' => $this->accounts->userRow($user) + ['temporary_password' => $password]], 201);
+        return response()->json(['data' => $this->accounts->userRow($user)], 201);
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -73,9 +75,10 @@ class CompanyUserController extends Controller
     {
         $this->authorizeSameCompany($request, $user);
 
-        $password = $this->accounts->resetPassword($user);
+        $validated = $request->validate(['password' => AccountService::PASSWORD_RULES]);
+        $this->accounts->setPassword($user, $validated['password']);
 
-        return response()->json(['data' => $this->accounts->userRow($user) + ['temporary_password' => $password]]);
+        return response()->json(['data' => $this->accounts->userRow($user)]);
     }
 
     public function destroy(Request $request, User $user): JsonResponse
