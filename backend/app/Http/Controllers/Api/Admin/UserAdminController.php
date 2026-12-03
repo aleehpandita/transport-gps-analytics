@@ -13,9 +13,9 @@ use Illuminate\Validation\Rule;
 /**
  * Usuarios de cualquier empresa desde el panel de EkMira.
  *
- *   POST   /api/admin/companies/{company}/users  {name, email, role} regresa la contraseña temporal una vez
+ *   POST   /api/admin/companies/{company}/users  {name, email, role, password}
  *   PATCH  /api/admin/users/{user}               {name?, role?}
- *   POST   /api/admin/users/{user}/reset-password
+ *   POST   /api/admin/users/{user}/reset-password {password}
  *   DELETE /api/admin/users/{user}
  */
 class UserAdminController extends Controller
@@ -30,11 +30,18 @@ class UserAdminController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')],
             'role' => ['required', Rule::in(User::COMPANY_ROLES)],
+            'password' => AccountService::PASSWORD_RULES,
         ]);
 
-        [$user, $password] = $this->accounts->createUser($company, $validated['name'], $validated['email'], $validated['role']);
+        $user = $this->accounts->createUser(
+            $company,
+            $validated['name'],
+            $validated['email'],
+            $validated['role'],
+            $validated['password'],
+        );
 
-        return response()->json(['data' => $this->accounts->userRow($user) + ['temporary_password' => $password]], 201);
+        return response()->json(['data' => $this->accounts->userRow($user)], 201);
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -51,13 +58,14 @@ class UserAdminController extends Controller
         return response()->json(['data' => $this->accounts->userRow($user)]);
     }
 
-    public function resetPassword(User $user): JsonResponse
+    public function resetPassword(Request $request, User $user): JsonResponse
     {
         abort_if($user->isAdmin(), 403, 'Los usuarios de EkMira se administran desde la terminal.');
 
-        $password = $this->accounts->resetPassword($user);
+        $validated = $request->validate(['password' => AccountService::PASSWORD_RULES]);
+        $this->accounts->setPassword($user, $validated['password']);
 
-        return response()->json(['data' => $this->accounts->userRow($user) + ['temporary_password' => $password]]);
+        return response()->json(['data' => $this->accounts->userRow($user)]);
     }
 
     public function destroy(User $user): JsonResponse

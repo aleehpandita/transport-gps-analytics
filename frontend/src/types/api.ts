@@ -158,7 +158,6 @@ export interface AccountUser {
   role: UserRole
   company_id: number | null
   created_at: string | null
-  temporary_password?: string // solo al darlo de alta o restablecer, una sola vez
 }
 
 // GET /api/admin/*: panel de EkMira

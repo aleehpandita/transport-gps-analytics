@@ -101,7 +101,7 @@ class CompaniesTest extends TestCase
         $this->actingAs($this->user(User::ROLE_ADMIN))->getJson('/api/admin/companies')->assertOk()->assertJsonCount(2, 'data');
     }
 
-    public function test_admin_creates_a_company_and_its_owner_with_a_temporary_password(): void
+    public function test_admin_creates_a_company_and_its_owner_with_the_password_it_typed(): void
     {
         $admin = $this->user(User::ROLE_ADMIN);
 
@@ -115,10 +115,45 @@ class CompaniesTest extends TestCase
             'name' => 'Dueño',
             'email' => 'dueno@cliente.mx',
             'role' => User::ROLE_OWNER,
+            'password' => 'Cancun2026',
         ])->assertCreated()->json('data');
 
-        $this->assertSame(12, strlen($user['temporary_password']));
-        $this->assertTrue(Hash::check($user['temporary_password'], User::where('email', 'dueno@cliente.mx')->value('password')));
+        // La contraseña no regresa en la respuesta; en la base queda cifrada
+        $this->assertArrayNotHasKey('temporary_password', $user);
+        $this->assertTrue(Hash::check('Cancun2026', User::where('email', 'dueno@cliente.mx')->value('password')));
+    }
+
+    public function test_a_user_needs_a_password_of_at_least_8_characters(): void
+    {
+        $this->actingAs($this->user(User::ROLE_ADMIN))->postJson("/api/admin/companies/{$this->kevs->id}/users", [
+            'name' => 'Sin clave',
+            'email' => 'sinclave@kevs.mx',
+            'role' => User::ROLE_VIEWER,
+            'password' => '1234',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
+    public function test_admin_sets_a_new_password_and_the_user_logs_in_with_it(): void
+    {
+        $owner = $this->user(User::ROLE_OWNER, $this->kevs);
+
+        $this->actingAs($this->user(User::ROLE_ADMIN))
+            ->postJson("/api/admin/users/{$owner->id}/reset-password", ['password' => 'NuevaClave99'])
+            ->assertOk();
+
+        $this->assertTrue(Hash::check('NuevaClave99', $owner->fresh()->password));
+    }
+
+    public function test_login_ignores_uppercase_and_spaces_in_the_email(): void
+    {
+        $owner = $this->user(User::ROLE_OWNER, $this->kevs);
+        $owner->update(['password' => 'Cancun2026']);
+
+        // Como lo escribe el teclado del celular: primera letra en mayúscula y un espacio al final
+        $this->postJson('/api/login', [
+            'email' => ucfirst($owner->email) . ' ',
+            'password' => 'Cancun2026',
+        ])->assertOk();
     }
 
     public function test_admin_registers_a_new_device_in_traccar_by_imei(): void
@@ -156,6 +191,7 @@ class CompaniesTest extends TestCase
             'name' => 'Chofer',
             'email' => 'chofer@kevs.mx',
             'role' => User::ROLE_VIEWER,
+            'password' => 'Chofer2026',
         ])->assertCreated()->json('data');
 
         $this->assertSame($this->kevs->id, $created['company_id']);
@@ -163,7 +199,7 @@ class CompaniesTest extends TestCase
 
         // Otra empresa: ni la ve ni la toca
         $this->actingAs($owner)->deleteJson("/api/company/users/{$stranger->id}")->assertNotFound();
-        $this->actingAs($owner)->postJson("/api/company/users/{$stranger->id}/reset-password")->assertNotFound();
+        $this->actingAs($owner)->postJson("/api/company/users/{$stranger->id}/reset-password", ['password' => 'Intruso2026'])->assertNotFound();
         $this->assertNotNull($stranger->fresh());
     }
 

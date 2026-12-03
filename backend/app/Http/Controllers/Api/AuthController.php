@@ -29,7 +29,11 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $key = 'login:' . Str::lower($credentials['email']) . '|' . $request->ip();
+        // Los correos se guardan en minúsculas. En el celular el teclado suele poner la
+        // primera letra en mayúscula ("Brandon@..."), y sin esto el login fallaba.
+        $credentials['email'] = Str::lower(trim($credentials['email']));
+
+        $key = 'login:' . $credentials['email'] . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($key);
