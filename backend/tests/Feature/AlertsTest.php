@@ -67,9 +67,10 @@ class AlertsTest extends TestCase
     }
 
     /** Posición a $seconds segundos de la base de la prueba */
-    protected function at(int $seconds, array $point, float $speed, ?bool $ignition = null): void
+    protected function at(int $seconds, array $point, float $speed, ?bool $ignition = null, array $attributes = []): void
     {
         Position::create([
+            'attributes' => $attributes,
             'vehicle_id' => $this->van->id,
             'latitude' => $point[0],
             'longitude' => $point[1],
@@ -106,6 +107,46 @@ class AlertsTest extends TestCase
         $this->assertSame(131.0, $alert->value);
         $this->assertSame('Kevs1 llegó a 131 km/h (límite 100 km/h)', $alert->message);
         $this->assertSame(40, $alert->data['duration_seconds']);
+    }
+
+    public function test_crash_by_speed_needs_a_sudden_stop(): void
+    {
+        $this->rule(AlertRule::CRASH, ['speed_kmh' => 50, 'seconds' => 4]);
+
+        // Frenón normal en un semáforo: de 60 a 0 en 10 s, pasando por 30
+        foreach ([0 => 60, 5 => 30, 10 => 0, 40 => 0] as $s => $speed) {
+            $this->at($s, self::OUT, $speed);
+        }
+        $this->assertCount(0, $this->runAt(50));
+
+        // Golpe: de 70 a 0 en 2 s
+        foreach ([100 => 70, 102 => 0, 110 => 0] as $s => $speed) {
+            $this->at($s, self::IN, $speed);
+        }
+        $created = $this->runAt(120);
+
+        $this->assertCount(1, $created);
+        $alert = Alert::sole();
+        $this->assertSame(70.0, $alert->value);
+        $this->assertSame('Kevs1 venía a 70 km/h y se detuvo de golpe en 2 s: posible choque', $alert->message);
+        $this->assertSame('speed', $alert->data['source']);
+    }
+
+    public function test_crash_from_the_gps_sensor_counts_once(): void
+    {
+        $this->rule(AlertRule::CRASH);
+
+        // El sensor y la velocidad del mismo golpe; el sensor llega como alarm o como io247
+        $this->at(0, self::OUT, 65);
+        $this->at(1, self::OUT, 20, null, ['alarm' => 'accident']);
+        $this->at(2, self::OUT, 0);
+        $this->at(3, self::OUT, 0, null, ['io247' => 1]);
+
+        $created = $this->runAt(30);
+
+        $this->assertCount(1, $created);
+        $this->assertSame('Kevs1: el sensor del GPS detectó un posible choque (iba a 65 km/h)', $created->first()->message);
+        $this->assertSame('sensor', $created->first()->data['source']);
     }
 
     public function test_a_short_speed_spike_does_not_alert(): void

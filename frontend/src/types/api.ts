@@ -467,7 +467,7 @@ export interface OperationDay {
   unnamed: UnnamedSpot[]
 }
 // Alertas configurables por empresa (fase 2)
-export type AlertType = 'overspeed' | 'geofence_exit' | 'geofence_enter' | 'long_stop' | 'signal_lost' | 'after_hours'
+export type AlertType = 'overspeed' | 'geofence_exit' | 'geofence_enter' | 'long_stop' | 'signal_lost' | 'after_hours' | 'crash'
 
 export interface AlertRow {
   id: number
