@@ -39,6 +39,12 @@ export const ALERT_TYPES: { type: AlertType; label: string; tone: string; help: 
     tone: 'bg-late',
     help: 'Avisa si la unidad se mueve en el horario que elijas abajo (por ejemplo, de noche).',
   },
+  {
+    type: 'crash',
+    label: 'Posible choque',
+    tone: 'bg-late',
+    help: 'Avisa si el sensor de choque del GPS se activa, o si la unidad venía rápido y se detuvo de golpe. Un frenón normal en un semáforo no cuenta.',
+  },
 ]
 
 export const alertTypeInfo = (type: AlertType) => ALERT_TYPES.find((t) => t.type === type) ?? ALERT_TYPES[0]
@@ -90,6 +96,8 @@ export function defaultRule(type: AlertType): AlertRuleInput {
       return { ...base, settings: { minutes: 15 } }
     case 'after_hours':
       return { ...base, time_from: '22:00', time_to: '05:00' }
+    case 'crash':
+      return { ...base, settings: { speed_kmh: 50, seconds: 4 }, repeat_minutes: 0 }
     default:
       return base
   }
@@ -115,6 +123,7 @@ export function ruleSummary(rule: AlertRule, vehicles: Vehicle[], geofences: Geo
     long_stop: `Detenida ${s.minutes} min${s.except_in_geofences ? ', fuera de tus geocercas' : ''}`,
     signal_lost: `${s.minutes} min sin reportar`,
     after_hours: 'Se mueve',
+    crash: `Sensor de choque, o de ${s.speed_kmh} km/h a detenida en ${s.seconds} s`,
   }[rule.type]
 
   const units = rule.vehicle_ids

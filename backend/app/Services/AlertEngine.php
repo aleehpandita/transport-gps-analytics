@@ -24,6 +24,14 @@ use Illuminate\Support\Collection;
  *                   encendido. Estacionado el FMC920 se duerme y deja de reportar: eso es normal.
  *   after_hours     Se mueve (10 km/h o más, 2 posiciones seguidas) dentro del horario de la
  *                   regla. El horario de la regla es el "fuera de horario" (por ejemplo, de noche).
+ *   crash           Posible choque, por dos caminos:
+ *                   1. El sensor de choque del GPS (acelerómetro del FMC920, IO 247). Traccar lo
+ *                      entrega como alarm "accident" (si el modelo del equipo está puesto) o como
+ *                      io247 (si no). Es lo más confiable: mide el golpe, no la velocidad.
+ *                   2. Por velocidad: venía a speed_kmh o más y en seconds segundos o menos ya
+ *                      estaba detenida. Un frenón normal de 50 a 0 tarda 5 s o más; un golpe,
+ *                      uno o dos. Por eso seconds es chico (4 por omisión).
+ *                   Los dos caminos del mismo momento cuentan como un solo aviso.
  *
  * Todas las reglas respetan sus días y horario y su "no repetir antes de". Una situación que
  * dura (un exceso, una parada) avisa una sola vez; si empieza fuera del horario de la regla
@@ -48,6 +56,8 @@ class AlertEngine
     protected const MOVING_CONFIRM_POSITIONS = 2;
     // Sin moverse esto, el movimiento terminó: el siguiente es otro
     protected const MOVEMENT_END_SECONDS = 300;
+    // Dos señales de choque a menos de esto son el mismo choque
+    protected const CRASH_SAME_SECONDS = 120;
     // Primera corrida de una unidad: solo mira los últimos minutos, no el pasado
     protected const FIRST_RUN_MINUTES = 10;
 
@@ -88,7 +98,7 @@ class AlertEngine
                 ->where('device_time', '>', $cursor)
                 ->orderBy('device_time')
                 ->limit(self::CHUNK)
-                ->get(['id', 'latitude', 'longitude', 'speed', 'ignition', 'device_time']);
+                ->get(['id', 'latitude', 'longitude', 'speed', 'ignition', 'device_time', 'attributes']);
 
             foreach ($positions as $p) {
                 $this->handle($rules, $p);
@@ -118,6 +128,7 @@ class AlertEngine
             'speed' => (float) $p->speed,
             'ignition' => $p->ignition,
         ];
+        $crashSensor = $this->crashSensor($p->attributes ?? []);
 
         foreach ($rules as $rule) {
             $r = $this->s['rules'][$rule->id] ?? [];
@@ -128,6 +139,7 @@ class AlertEngine
                 AlertRule::LONG_STOP => $this->longStop($rule, $point, $r),
                 AlertRule::SIGNAL_LOST => $this->signalGap($rule, $point, $r),
                 AlertRule::AFTER_HOURS => $this->afterHours($rule, $point, $r),
+                AlertRule::CRASH => $this->crash($rule, $point, $crashSensor, $r),
                 default => null,
             };
 
@@ -421,6 +433,56 @@ class AlertEngine
         }
 
         $r['ep'] = $ep;
+    }
+
+    // ---------------------------------------------------------------- Posible choque
+
+    /**
+     * ¿El GPS reportó un choque en esta posición? alarm puede traer varias separadas por coma.
+     */
+    protected function crashSensor(array $attributes): bool
+    {
+        $alarms = array_map('trim', explode(',', (string) ($attributes['alarm'] ?? '')));
+
+        return in_array('accident', $alarms, true) || (int) ($attributes['io247'] ?? 0) > 0;
+    }
+
+    protected function crash(AlertRule $rule, array $p, bool $sensor, array &$r): void
+    {
+        $prev = $this->s['last'] ?? null;
+        $minSpeed = (float) $rule->setting('speed_kmh', 50);
+        $maxSeconds = (int) $rule->setting('seconds', 4);
+
+        if ($sensor) {
+            $before = $prev && $p['t'] - $prev['t'] <= 60 ? max($prev['speed'], $p['speed']) : $p['speed'];
+            $before = round($before);
+            $message = "{$this->vehicle->name}: el sensor del GPS detectó un posible choque"
+                . ($before >= self::IDLE_KMH ? " (iba a {$before} km/h)" : '');
+            $source = 'sensor';
+        } elseif ($prev
+            && $prev['speed'] >= $minSpeed
+            && $p['speed'] < self::IDLE_KMH
+            && $p['t'] > $prev['t']
+            && $p['t'] - $prev['t'] <= $maxSeconds) {
+            $before = round($prev['speed']);
+            $gap = $p['t'] - $prev['t'];
+            $message = "{$this->vehicle->name} venía a {$before} km/h y se detuvo de golpe en {$gap} s: posible choque";
+            $source = 'speed';
+        } else {
+            return;
+        }
+
+        // El sensor y la velocidad del mismo golpe: un solo aviso
+        if (isset($r['last_t']) && $p['t'] - $r['last_t'] < self::CRASH_SAME_SECONDS) {
+            return;
+        }
+
+        $result = $this->fire($rule, $p['t'], $p['t'], $p['lat'], $p['lng'], $before, $message,
+            ['source' => $source, 'speed_before_kmh' => $before]);
+
+        if ($result !== 'inactive') {
+            $r['last_t'] = $p['t'];
+        }
     }
 
     // ---------------------------------------------------------------- Aviso

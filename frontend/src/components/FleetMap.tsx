@@ -104,8 +104,13 @@ export function FleetMap({ vehicles, zones = [], focus = null }: FleetMapProps) 
 
   const focusTarget = points.find(({ vehicle }) => vehicle.id === focus?.id)
 
+  const { wrapperRef, fullscreen, toggleFullscreen } = useFullscreen()
+
   return (
-    <div className="relative h-full min-h-[320px] w-full">
+    <div
+      ref={wrapperRef}
+      className={fullscreen ? 'fixed inset-0 z-[3000] h-[100dvh] w-screen bg-surface' : 'relative h-full min-h-[320px] w-full'}
+    >
       <style>{MAP_CSS}</style>
 
       <MapContainer
@@ -128,6 +133,8 @@ export function FleetMap({ vehicles, zones = [], focus = null }: FleetMapProps) 
         </LayersControl>
 
         <FitToPoints points={points.map(({ position }) => [position.latitude, position.longitude])} />
+
+        <ResizeOnToggle fullscreen={fullscreen} />
 
         {focus && focusTarget && (
           <FlyToVehicle
@@ -173,6 +180,18 @@ export function FleetMap({ vehicles, zones = [], focus = null }: FleetMapProps) 
           </VehicleMarker>
         ))}
       </MapContainer>
+
+      {/* Pantalla completa: abajo de los botones de zoom */}
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        aria-pressed={fullscreen}
+        title={fullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver el mapa en pantalla completa'}
+        className="absolute top-[84px] left-[10px] z-[1000] flex items-center gap-1.5 rounded-md border-2 border-black/20 bg-white px-2 py-1.5 text-xs font-medium text-[#141a2a] shadow hover:bg-[#f4f4f4]"
+      >
+        <FullscreenIcon exit={fullscreen} />
+        {fullscreen ? 'Salir' : 'Pantalla completa'}
+      </button>
 
       {/* Aviso de seguimiento, arriba al centro del mapa */}
       {focus && focusTarget && (
@@ -352,6 +371,78 @@ function ZonesLayer({ zones }: { zones: MapZone[] }) {
         return null
       })}
     </>
+  )
+}
+
+// Pantalla completa del mapa. En Android y en computadora usa la pantalla completa del
+// navegador (se ocultan las barras). El iPhone no la permite fuera de los videos: ahí el
+// mapa cubre toda la página, que en la práctica se ve igual. Esc o "Salir" la cierran.
+function useFullscreen() {
+  const wrapperRef = useRef<HTMLDivElement | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+
+  const exit = () => {
+    setFullscreen(false)
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined)
+  }
+
+  const toggleFullscreen = () => {
+    if (fullscreen) {
+      exit()
+      return
+    }
+    setFullscreen(true)
+    const el = wrapperRef.current
+    if (el?.requestFullscreen) el.requestFullscreen().catch(() => undefined)
+  }
+
+  useEffect(() => {
+    if (!fullscreen) return
+
+    // Si el usuario sale con el gesto o la tecla del navegador, el mapa vuelve a su lugar
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false)
+    }
+    // Sin la pantalla completa del navegador, que la página de atrás no se desplace
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    document.addEventListener('fullscreenchange', onChange)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = overflow
+      document.removeEventListener('fullscreenchange', onChange)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [fullscreen])
+
+  return { wrapperRef, fullscreen, toggleFullscreen }
+}
+
+// Leaflet no se entera solo de que cambió el tamaño del mapa: hay que avisarle
+function ResizeOnToggle({ fullscreen }: { fullscreen: boolean }) {
+  const map = useMap()
+
+  useEffect(() => {
+    const timers = [0, 250].map((ms) => window.setTimeout(() => map.invalidateSize(), ms))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [map, fullscreen])
+
+  return null
+}
+
+function FullscreenIcon({ exit }: { exit: boolean }) {
+  // Cuatro esquinas hacia afuera (entrar) o hacia adentro (salir)
+  const d = exit
+    ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4'
+    : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
   )
 }
 

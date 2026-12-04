@@ -17,6 +17,7 @@ class AlertRule extends Model
     public const LONG_STOP = 'long_stop';
     public const SIGNAL_LOST = 'signal_lost';
     public const AFTER_HOURS = 'after_hours';
+    public const CRASH = 'crash';
 
     public const TYPES = [
         self::OVERSPEED,
@@ -25,6 +26,7 @@ class AlertRule extends Model
         self::LONG_STOP,
         self::SIGNAL_LOST,
         self::AFTER_HOURS,
+        self::CRASH,
     ];
 
     public const LABELS = [
@@ -34,6 +36,7 @@ class AlertRule extends Model
         self::LONG_STOP => 'Parada larga',
         self::SIGNAL_LOST => 'Sin señal',
         self::AFTER_HOURS => 'Movimiento fuera de horario',
+        self::CRASH => 'Posible choque',
     ];
 
     // Opciones de "no repetir antes de", en minutos

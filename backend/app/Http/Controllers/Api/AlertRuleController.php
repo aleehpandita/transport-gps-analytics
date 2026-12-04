@@ -26,6 +26,7 @@ use Illuminate\Validation\ValidationException;
  *   long_stop       minutes (5-1440), except_in_geofences (bool)
  *   signal_lost     minutes (5-1440)
  *   after_hours     nada; requiere horario
+ *   crash           speed_kmh (20-150), seconds (1-10)
  */
 class AlertRuleController extends Controller
 {
@@ -142,6 +143,10 @@ class AlertRuleController extends Controller
             ],
             AlertRule::SIGNAL_LOST => [
                 'minutes' => $int('minutes', 5, 1440, 15),
+            ],
+            AlertRule::CRASH => [
+                'speed_kmh' => $int('speed_kmh', 20, 150, 50),
+                'seconds' => $int('seconds', 1, 10, 4),
             ],
             default => [],
         };

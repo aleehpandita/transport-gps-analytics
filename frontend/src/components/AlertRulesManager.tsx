@@ -281,6 +281,17 @@ function RuleForm({ initial, vehicles, geofences, busy, onSave, onCancel }: Rule
         </div>
       )}
 
+      {rule.type === 'crash' && (
+        <div className="flex flex-wrap gap-4">
+          <Field label="Si venía a (km/h) o más">
+            <input type="number" required min={20} max={150} value={rule.settings.speed_kmh ?? ''} onChange={(e) => setSetting({ speed_kmh: Number(e.target.value) })} className={`${input} w-28`} />
+          </Field>
+          <Field label="y se detuvo en (segundos) o menos">
+            <input type="number" required min={1} max={10} value={rule.settings.seconds ?? ''} onChange={(e) => setSetting({ seconds: Number(e.target.value) })} className={`${input} w-28`} />
+          </Field>
+        </div>
+      )}
+
       {rule.type === 'signal_lost' && (
         <Field label="Minutos sin reportar">
           <input type="number" required min={5} max={1440} value={rule.settings.minutes ?? ''} onChange={(e) => setSetting({ minutes: Number(e.target.value) })} className={`${input} w-28`} />
