@@ -54,3 +54,12 @@ export const formatKm = (km: number) =>
   `${km.toLocaleString('es-MX', { maximumFractionDigits: 1 })} km`
 
 export const formatSpeed = (kmh: number) => `${Math.round(kmh)} km/h`
+const moneyFmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2 })
+
+// $1,218.00 (los cobros vienen en pesos mexicanos)
+export const formatMoney = (amount: number) => moneyFmt.format(amount)
+
+const dateFmt = new Intl.DateTimeFormat('es-MX', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' })
+
+// 7 dic 2026, en hora Cancún
+export const formatDate = (value: Date | string) => dateFmt.format(new Date(value))

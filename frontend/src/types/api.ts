@@ -527,3 +527,78 @@ export interface Geofence {
 }
 
 export type GeofenceInput = Omit<Geofence, 'id'>
+
+// Cobros con Stripe (GET /api/admin/billing y /api/company/billing)
+export type BillingStatus = 'none' | 'pending' | 'active' | 'past_due' | 'unpaid' | 'canceled'
+export type BillingPlanKey = 'founder' | 'normal'
+
+export interface BillingPlan {
+  key: BillingPlanKey
+  label: string
+  unit_price: number // por unidad, sin IVA
+  installation_price: number // por unidad, sin IVA
+}
+
+export interface BillingPayment {
+  id: number
+  status: 'paid' | 'failed'
+  amount: number // con IVA
+  description: string | null
+  invoice_url: string | null
+  failure_message: string | null
+  occurred_at: string | null
+}
+
+export interface BillingRow {
+  id: number
+  name: string
+  contact_email: string | null
+  status: 'active' | 'suspended'
+  auto_suspended: boolean // la suspendió el sistema por falta de pago
+  vehicles_count: number | null
+  billing_status: BillingStatus
+  billing_plan: BillingPlanKey | null
+  plan_label: string | null
+  billed_units: number | null
+  unit_price: number | null
+  installation_price: number | null
+  monthly_total: number | null // con IVA
+  cancel_at_period_end: boolean
+  current_period_end: string | null // siguiente cobro
+  billing_started_at: string | null
+  has_customer: boolean
+  has_subscription: boolean
+  checkout_url: string | null // link de alta vigente
+  checkout_expires_at: string | null
+  initial_total: number | null // pago inicial del link vigente, con IVA
+  last_payment: BillingPayment | null
+}
+
+export interface BillingDetail extends BillingRow {
+  payments: BillingPayment[]
+}
+
+export interface BillingOverview {
+  data: BillingRow[]
+  summary: {
+    stripe_configured: boolean
+    active: number
+    past_due: number
+    pending: number
+    monthly_total: number
+    collected_this_month: number
+  }
+  plans: BillingPlan[]
+  iva: number
+}
+
+export interface MyBilling {
+  billing_status: BillingStatus
+  plan_label: string | null
+  billed_units: number | null
+  monthly_total: number | null
+  current_period_end: string | null
+  cancel_at_period_end: boolean
+  can_manage: boolean
+  payments: Pick<BillingPayment, 'id' | 'amount' | 'description' | 'invoice_url' | 'occurred_at'>[]
+}

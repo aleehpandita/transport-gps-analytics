@@ -34,6 +34,13 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    // Cobro recurrente. La clave secreta (sk_live_… o sk_test_…) y el secreto del webhook
+    // (whsec_…) salen del dashboard de Stripe. Ver docs/cobros-stripe.md.
+    'stripe' => [
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
     'traccar' => [
         'base_url' => env('TRACCAR_BASE_URL'),
         'username' => env('TRACCAR_USERNAME'),
