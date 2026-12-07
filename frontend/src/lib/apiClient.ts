@@ -10,6 +10,11 @@ import type {
   AdminCompanyDetail,
   AdminVehicle,
   AccountUser,
+  BillingDetail,
+  BillingOverview,
+  BillingPlanKey,
+  BillingRow,
+  MyBilling,
   CompanyRole,
   Collection,
   DailyReportRow,
@@ -385,3 +390,37 @@ export const updateGeofence = (id: number, input: Partial<GeofenceInput>) =>
 
 export const deleteGeofence = (id: number) => sendJson<{ message: string }>('DELETE', `/geofences/${id}`)
 
+
+// Cobros con Stripe (panel de EkMira)
+export const fetchBillingOverview = (signal?: AbortSignal) => getJson<BillingOverview>('/admin/billing', signal)
+
+export const fetchCompanyBilling = (companyId: number, signal?: AbortSignal) =>
+  getJson<{ data: BillingDetail }>(`/admin/companies/${companyId}/billing`, signal).then((r) => r.data)
+
+export interface CheckoutInput {
+  plan: BillingPlanKey
+  units: number
+  unit_price: number // sin IVA
+  installation_price: number // sin IVA; 0 = no se cobra instalación
+  email: string
+}
+
+// Link de la página de pago de Stripe: el cliente registra su tarjeta y paga el pago inicial
+export const createCheckoutLink = (companyId: number, input: CheckoutInput) =>
+  postJson<{ data: BillingRow }>(`/admin/companies/${companyId}/billing/checkout`, input).then((r) => r.data)
+
+export const createAdminPortalLink = (companyId: number) =>
+  postJson<{ data: { url: string } }>(`/admin/companies/${companyId}/billing/portal`).then((r) => r.data.url)
+
+export const setCancelAtPeriodEnd = (companyId: number, cancel: boolean) =>
+  postJson<{ data: BillingRow }>(`/admin/companies/${companyId}/billing/cancel`, { cancel }).then((r) => r.data)
+
+export const changeBilledUnits = (companyId: number, units: number) =>
+  postJson<{ data: BillingRow }>(`/admin/companies/${companyId}/billing/units`, { units }).then((r) => r.data)
+
+// Mi suscripción (dueño de la empresa)
+export const fetchMyBilling = (signal?: AbortSignal) =>
+  getJson<{ data: MyBilling }>('/company/billing', signal).then((r) => r.data)
+
+export const createMyPortalLink = () =>
+  postJson<{ data: { url: string } }>('/company/billing/portal').then((r) => r.data.url)

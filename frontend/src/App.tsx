@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertsView, type AlertsTab } from './components/AlertsView'
+import { BillingView } from './components/BillingView'
 import { ClientsView } from './components/ClientsView'
 import { CompanyUsersView } from './components/CompanyUsersView'
 import { Dashboard } from './components/Dashboard'
@@ -20,7 +21,8 @@ type AuthState =
 // Rutas por hash, sin librería: #/ es el mapa en vivo, #/historial/2/2026-10-21 el historial,
 // #/operacion la operación del día, #/reportes los reportes y #/eventos los eventos y alertas.
 // #/alertas la bandeja de alertas de la empresa (#/alertas/configurar y #/alertas/geocercas).
-// #/clientes es el panel de EkMira (admins) y #/usuarios los usuarios de la empresa (dueños).
+// #/clientes es el panel de EkMira (admins), #/cobros sus cobros con Stripe y #/usuarios los
+// usuarios de la empresa (dueños).
 // Con hash, Nginx no necesita configuración extra para que funcione recargar la página.
 type Route =
   | { page: 'live' }
@@ -29,6 +31,7 @@ type Route =
   | { page: 'events' }
   | { page: 'alerts'; tab: AlertsTab }
   | { page: 'clients' }
+  | { page: 'billing' }
   | { page: 'users' }
   | { page: 'history'; vehicleId: number | null; date: string | null }
 
@@ -40,6 +43,7 @@ function parseHash(hash: string): Route {
   if (hash.startsWith('#/alertas')) return { page: 'alerts', tab: 'inbox' }
   if (hash.startsWith('#/operacion')) return { page: 'operation' }
   if (hash.startsWith('#/clientes')) return { page: 'clients' }
+  if (hash.startsWith('#/cobros')) return { page: 'billing' }
   if (hash.startsWith('#/usuarios')) return { page: 'users' }
   const match = hash.match(/^#\/historial(?:\/(\d+))?(?:\/(\d{4}-\d{2}-\d{2}))?/)
   if (!match) return { page: 'live' }
@@ -109,6 +113,10 @@ export default function App() {
   // Administración: cada página solo para su rol; con otro rol se queda en el mapa
   if (route.page === 'clients' && auth.user.role === 'admin') {
     return <ClientsView user={auth.user} onLogout={handleLogout} />
+  }
+
+  if (route.page === 'billing' && auth.user.role === 'admin') {
+    return <BillingView user={auth.user} onLogout={handleLogout} />
   }
 
   if (route.page === 'users' && auth.user.role === 'owner') {

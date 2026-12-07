@@ -4,21 +4,24 @@ import { Panel } from './Panel'
 import { UserManager, type UserActions } from './UserManager'
 import { VehicleEditRow } from './VehicleEditRow'
 import {
+  createMyPortalLink,
   createCompanyUser,
   deleteCompanyUser,
   fetchCompanyUsers,
   fetchCompanyVehicles,
+  fetchMyBilling,
   resetCompanyUserPassword,
   updateCompanyUser,
   updateCompanyVehicle,
   type VehicleEditInput,
 } from '../lib/apiClient'
-import { formatLastSeen } from '../lib/format'
+import { formatDate, formatLastSeen, formatMoney } from '../lib/format'
 import { VEHICLE_SIGNAL } from '../lib/vehicleIcon'
-import type { AccountUser, AdminVehicle, User } from '../types/api'
+import type { AccountUser, AdminVehicle, MyBilling, User } from '../types/api'
 
 // Mi empresa: el dueño arregla sus unidades (nombre, placas, ícono y color en el mapa) y da
-// de alta a su gente: operadores que confirman servicios y usuarios de solo consulta.
+// de alta a su gente: operadores que confirman servicios y usuarios de solo consulta. Abajo,
+// su suscripción: cuánto paga, sus recibos y el portal de Stripe para cambiar su tarjeta.
 
 const actions: UserActions = {
   create: createCompanyUser,
@@ -56,6 +59,8 @@ export function CompanyUsersView({ user, onLogout }: { user: User; onLogout: () 
             )}
           </div>
         </Panel>
+
+        <MySubscription />
       </main>
     </div>
   )
@@ -132,6 +137,97 @@ function CompanyVehicles() {
             </tbody>
           </table>
         </div>
+      </div>
+    </Panel>
+  )
+}
+
+const STATUS_LABEL: Record<MyBilling['billing_status'], string> = {
+  none: '',
+  pending: 'Esperando tu primer pago',
+  active: 'Al corriente',
+  past_due: 'No se pudo cobrar tu tarjeta. Actualízala para no perder el servicio.',
+  unpaid: 'Pago pendiente',
+  canceled: 'Cancelada',
+}
+
+// Mi suscripción: solo aparece si la empresa ya tiene cobro con Stripe
+function MySubscription() {
+  const [billing, setBilling] = useState<MyBilling | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchMyBilling(controller.signal)
+      .then(setBilling)
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [])
+
+  if (!billing || billing.billing_status === 'none') return null
+
+  async function openPortal() {
+    setBusy(true)
+    setError(null)
+    try {
+      window.location.assign(await createMyPortalLink())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo abrir.')
+      setBusy(false)
+    }
+  }
+
+  const warn = billing.billing_status === 'past_due' || billing.billing_status === 'unpaid'
+
+  return (
+    <Panel index={3} title="Mi suscripción" aside={billing.plan_label ?? undefined}>
+      <div className="flex flex-col gap-3 p-4 text-sm">
+        <p className={warn ? 'text-late' : 'text-ink-muted'}>{STATUS_LABEL[billing.billing_status]}</p>
+        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
+          {billing.billed_units !== null && (
+            <div>
+              <dt className="text-xs text-ink-muted">Unidades</dt>
+              <dd className="tabular-nums">{billing.billed_units}</dd>
+            </div>
+          )}
+          {billing.monthly_total !== null && (
+            <div>
+              <dt className="text-xs text-ink-muted">Al mes (con IVA)</dt>
+              <dd className="tabular-nums">{formatMoney(billing.monthly_total)}</dd>
+            </div>
+          )}
+          {billing.current_period_end && (
+            <div>
+              <dt className="text-xs text-ink-muted">{billing.cancel_at_period_end ? 'Termina el' : 'Siguiente cobro'}</dt>
+              <dd>{formatDate(billing.current_period_end)}</dd>
+            </div>
+          )}
+        </dl>
+
+        {billing.can_manage && (
+          <button type="button" onClick={openPortal} disabled={busy} className="self-start rounded-md border border-ok/50 bg-ok/15 px-3 py-1.5 font-medium text-ok hover:bg-ok/25 disabled:opacity-60">
+            {busy ? 'Abriendo…' : 'Cambiar tarjeta y ver recibos'}
+          </button>
+        )}
+        {error && <p className="text-late">{error}</p>}
+
+        {billing.payments.length > 0 && (
+          <ul className="divide-y divide-line rounded-md border border-line">
+            {billing.payments.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-baseline gap-3 px-3 py-2">
+                <span>{p.occurred_at ? formatDate(p.occurred_at) : '—'}</span>
+                <span className="text-ink-muted">{p.description ?? 'Pago'}</span>
+                <span className="ml-auto tabular-nums">{formatMoney(p.amount)}</span>
+                {p.invoice_url && (
+                  <a href={p.invoice_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                    Recibo
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Panel>
   )

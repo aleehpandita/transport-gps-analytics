@@ -1,5 +1,5 @@
 // Navegación entre las páginas del panel. La página actual se marca y no es enlace.
-// Los enlaces de administración dependen del rol: Clientes para el equipo de EkMira,
+// Los enlaces de administración dependen del rol: Clientes y Cobros para el equipo de EkMira,
 // Usuarios para el dueño de una empresa. Operación solo aparece si la empresa contrató
 // ese módulo.
 
@@ -8,7 +8,7 @@ import { fetchUnreadAlerts, updateTheme, viewAsCompany } from '../lib/apiClient'
 import { applyTheme, currentTheme, type Theme } from '../lib/theme'
 import type { User } from '../types/api'
 
-export type Page = 'live' | 'history' | 'operation' | 'reports' | 'events' | 'alerts' | 'clients' | 'users'
+export type Page = 'live' | 'history' | 'operation' | 'reports' | 'events' | 'alerts' | 'clients' | 'billing' | 'users'
 
 interface NavLink {
   page: Page
@@ -69,6 +69,14 @@ const LINKS: NavLink[] = [
     label: 'Clientes',
     // Edificio
     icon: 'M4 21V5l8-3v19 M12 21h8V9l-8-3 M7 9h2 M7 13h2 M7 17h2 M15 13h2 M15 17h2',
+    visible: (user) => user.role === 'admin',
+  },
+  {
+    page: 'billing',
+    href: '#/cobros',
+    label: 'Cobros',
+    // Tarjeta
+    icon: 'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M2 10h20 M6 15h4',
     visible: (user) => user.role === 'admin',
   },
   {

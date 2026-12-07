@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>¡Pago recibido! · EkMira</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Página a la que regresa Stripe después de la página de pago (config/billing.php) -->
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #ffffff; color: #141a2a;
+        font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 460px; padding: 32px 24px; text-align: center; }
+      .logo { font-size: 32px; font-weight: 600; color: #0B1E3F; letter-spacing: -0.5px; }
+      .logo span { color: #F4B942; font-size: 22px; vertical-align: 8px; margin: 0 1px; }
+      h1 { font-size: 22px; margin: 28px 0 12px; color: #0B1E3F; }
+      p { line-height: 1.55; color: #3d4760; margin: 0 0 12px; }
+      a { color: #0B1E3F; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="logo">Ek<span>&#10022;</span>Mira</div>
+      <h1>¡Pago recibido!</h1>
+      <p>Gracias. Tu suscripción a EkMira quedó activa y tu tarjeta registrada: cada mes se cobra sola, en la misma fecha.</p>
+      <p>Stripe te manda el recibo a tu correo. Si necesitas tu factura o tienes dudas, escríbenos a
+        <a href="mailto:contacto@ekmira.com">contacto@ekmira.com</a>.</p>
+    </main>
+  </body>
+</html>

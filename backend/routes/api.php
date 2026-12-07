@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\BillingController as AdminBillingController;
 use App\Http\Controllers\Api\Admin\CompanyController as AdminCompanyController;
 use App\Http\Controllers\Api\Admin\UserAdminController;
 use App\Http\Controllers\Api\Admin\VehicleAdminController;
 use App\Http\Controllers\Api\AlertController;
 use App\Http\Controllers\Api\AlertRuleController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CompanyBillingController;
 use App\Http\Controllers\Api\CompanyUserController;
 use App\Http\Controllers\Api\CompanyVehicleController;
 use App\Http\Controllers\Api\EventController;
@@ -17,6 +19,7 @@ use App\Http\Controllers\Api\OperationController;
 use App\Http\Controllers\Api\PlaceController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduledServiceController;
+use App\Http\Controllers\Api\StripeWebhookController;
 use App\Http\Controllers\Api\TripController;
 use App\Http\Controllers\Api\TripReviewController;
 use App\Http\Controllers\Api\VehicleController;
@@ -25,6 +28,10 @@ use Illuminate\Support\Facades\Route;
 
 // Lo único público: iniciar sesión
 Route::post('/login', [AuthController::class, 'login']);
+
+// Avisos de Stripe (pagos, cobros fallidos, cancelaciones). Público: el controlador
+// revisa la firma de Stripe antes de hacer nada.
+Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);
 
 // Todo lo demás requiere sesión. Cada controlador filtra por las unidades del usuario.
 Route::middleware('auth:sanctum')->group(function () {
@@ -111,6 +118,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/users/{user}', [CompanyUserController::class, 'update']);
         Route::post('/users/{user}/reset-password', [CompanyUserController::class, 'resetPassword']);
         Route::delete('/users/{user}', [CompanyUserController::class, 'destroy']);
+
+        // Mi suscripción: plan, pagos y portal de Stripe (cambiar tarjeta, recibos)
+        Route::get('/billing', [CompanyBillingController::class, 'show']);
+        Route::post('/billing/portal', [CompanyBillingController::class, 'portal']);
     });
 
     // Panel de EkMira: empresas, unidades y usuarios de todos los clientes
@@ -122,6 +133,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/companies/{company}/vehicles', [VehicleAdminController::class, 'store']);
         Route::post('/companies/{company}/users', [UserAdminController::class, 'store']);
         Route::post('/view-as', [AdminCompanyController::class, 'viewAs']);
+
+        // Cobros con Stripe
+        Route::get('/billing', [AdminBillingController::class, 'index']);
+        Route::get('/companies/{company}/billing', [AdminBillingController::class, 'show']);
+        Route::post('/companies/{company}/billing/checkout', [AdminBillingController::class, 'checkout']);
+        Route::post('/companies/{company}/billing/portal', [AdminBillingController::class, 'portal']);
+        Route::post('/companies/{company}/billing/cancel', [AdminBillingController::class, 'cancel']);
+        Route::post('/companies/{company}/billing/units', [AdminBillingController::class, 'units']);
 
         Route::get('/vehicles', [VehicleAdminController::class, 'index']);
         Route::patch('/vehicles/{vehicle}', [VehicleAdminController::class, 'update']);
