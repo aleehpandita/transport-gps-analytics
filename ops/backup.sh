@@ -6,8 +6,9 @@
 #   - La base del panel (SQLite), con .backup: copia consistente aunque el cron y el
 #     panel la estén usando en ese momento.
 #   - Configuración: .env de Laravel, traccar.xml y los sitios de Nginx.
-# La base de Traccar (H2) no: no se puede copiar bien mientras Traccar corre, y todas sus
-# posiciones ya están en la base del panel. Se respalda cuando pase a PostgreSQL.
+#   - La base de Traccar en PostgreSQL (equipos, usuarios y configuración), con pg_dump.
+#     Mientras Traccar siga en H2 este paso se salta solo: H2 no se puede copiar bien con
+#     Traccar corriendo, y todas sus posiciones ya están en la base del panel.
 #
 # El bucket se lee de /etc/ekmira-backup.conf (BUCKET=nombre), fuera del repo.
 # Las copias de más de 30 días las borra S3 con una regla de ciclo de vida.
@@ -43,11 +44,23 @@ tar -czf "$CONF" \
     /etc/nginx/sites-available \
     2>/dev/null
 
-# 3. Subir
+# 3. Base de Traccar en PostgreSQL (solo si ya existe la base "traccar")
+TRACCAR_DUMP=""
+if command -v pg_dump >/dev/null 2>&1 \
+    && sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='traccar'" 2>/dev/null | grep -q 1; then
+    TRACCAR_DUMP="$WORK/traccar_$STAMP.dump"
+    sudo -u postgres pg_dump -Fc traccar > "$TRACCAR_DUMP"
+fi
+
+# 4. Subir
 aws s3 cp "$DB.gz" "s3://$BUCKET/$DAY/" --only-show-errors
 aws s3 cp "$CONF" "s3://$BUCKET/$DAY/" --only-show-errors
 echo "Subido: $(du -h "$DB.gz" | cut -f1) base ($POSITIONS posiciones) y $(du -h "$CONF" | cut -f1) configuración"
+if [ -n "$TRACCAR_DUMP" ]; then
+    aws s3 cp "$TRACCAR_DUMP" "s3://$BUCKET/$DAY/" --only-show-errors
+    echo "Subido: $(du -h "$TRACCAR_DUMP" | cut -f1) base de Traccar (PostgreSQL)"
+fi
 
-# 4. En el servidor solo se quedan las de los últimos 3 días
+# 5. En el servidor solo se quedan las de los últimos 3 días
 find "$WORK" -type f -mtime +3 -delete
 echo "Listo."
