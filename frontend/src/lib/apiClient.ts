@@ -23,6 +23,8 @@ import type {
   GeofenceVisitsReport,
   ReportSheets,
   EventsPage,
+  FuelLoad,
+  FuelType,
   OperationDay,
   ReviewStatus,
   TripReview,
@@ -270,6 +272,7 @@ export interface CompanyInput {
   plan?: string | null
   monthly_price?: number | null
   operation_module?: boolean
+  fuel_module?: boolean
   status?: 'active' | 'suspended'
   notes?: string | null
 }
@@ -300,6 +303,8 @@ export interface VehicleEditInput {
   plate: string | null
   icon: VehicleIcon
   color: string | null
+  fuel_type?: FuelType | null
+  fuel_tank_liters?: number | null
 }
 
 // El dueño de la empresa: sus unidades
@@ -424,3 +429,71 @@ export const fetchMyBilling = (signal?: AbortSignal) =>
 
 export const createMyPortalLink = () =>
   postJson<{ data: { url: string } }>('/company/billing/portal').then((r) => r.data.url)
+
+// Módulo de Combustible: bitácora de cargas. Capturar y editar van como formulario (multipart)
+// para poder llevar la foto del ticket; por eso editar también es POST.
+export interface FuelLoadFilters {
+  vehicleId: number | null
+  from: string // YYYY-MM-DD, días de Cancún
+  to: string
+}
+
+export function fetchFuelLoads(filters: FuelLoadFilters, signal?: AbortSignal) {
+  const params = new URLSearchParams({ from: filters.from, to: filters.to })
+  if (filters.vehicleId) params.set('vehicle_id', String(filters.vehicleId))
+  return getJson<Collection<FuelLoad>>(`/fuel-loads?${params}`, signal).then((r) => r.data)
+}
+
+export interface FuelLoadInput {
+  vehicle_id: number
+  loaded_at: string // "2026-12-02T14:05", hora de Cancún
+  liters: number
+  amount: number | null
+  full_tank: boolean
+  odometer_km: number | null
+  station: string | null
+  notes: string | null
+  photo: File | null
+}
+
+export function saveFuelLoad(input: FuelLoadInput, id?: number) {
+  const form = new FormData()
+  form.set('vehicle_id', String(input.vehicle_id))
+  form.set('loaded_at', input.loaded_at)
+  form.set('liters', String(input.liters))
+  form.set('full_tank', input.full_tank ? '1' : '0')
+  // Vacío = null para Laravel (ConvertEmptyStringsToNull)
+  form.set('amount', input.amount === null ? '' : String(input.amount))
+  form.set('odometer_km', input.odometer_km === null ? '' : String(input.odometer_km))
+  form.set('station', input.station ?? '')
+  form.set('notes', input.notes ?? '')
+  if (input.photo) form.set('photo', input.photo)
+
+  return sendForm<{ data: FuelLoad }>(id ? `/fuel-loads/${id}` : '/fuel-loads', form).then((r) => r.data)
+}
+
+export const deleteFuelLoad = (id: number) => sendJson<{ data: null }>('DELETE', `/fuel-loads/${id}`)
+
+export const fuelLoadPhotoUrl = (id: number) => `/api/fuel-loads/${id}/photo`
+
+async function sendForm<T>(path: string, form: FormData): Promise<T> {
+  await ensureCsrfCookie()
+
+  // Sin Content-Type: el navegador lo pone con el boundary del multipart
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'X-XSRF-TOKEN': readCookie('XSRF-TOKEN') ?? '' },
+    body: form,
+  })
+
+  if (!res.ok) {
+    notifyIfSessionExpired(res.status)
+    const payload = (await res.json().catch(() => null)) as { message?: string; errors?: Record<string, string[]> } | null
+    const first = payload?.errors ? Object.values(payload.errors)[0]?.[0] : undefined
+    if (res.status === 413) throw new ApiError(413, 'La foto pesa demasiado. Prueba con una más ligera.')
+    throw new ApiError(res.status, first ?? payload?.message ?? `POST /api${path} respondió ${res.status}`)
+  }
+
+  return res.json() as Promise<T>
+}

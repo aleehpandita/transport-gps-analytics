@@ -7,6 +7,7 @@ import { Dashboard } from './components/Dashboard'
 import { EventsView } from './components/EventsView'
 import { HistoryView } from './components/HistoryView'
 import { LoginScreen } from './components/LoginScreen'
+import { FuelView } from './components/FuelView'
 import { OperationsView } from './components/OperationsView'
 import { ReportsView } from './components/ReportsView'
 import { AUTH_EXPIRED_EVENT, fetchMe, logout } from './lib/apiClient'
@@ -19,7 +20,7 @@ type AuthState =
   | { status: 'authenticated'; user: User }
 
 // Rutas por hash, sin librería: #/ es el mapa en vivo, #/historial/2/2026-10-21 el historial,
-// #/operacion la operación del día, #/reportes los reportes y #/eventos los eventos y alertas.
+// #/operacion la operación del día, #/combustible la bitácora de cargas, #/reportes los reportes y #/eventos los eventos y alertas.
 // #/alertas la bandeja de alertas de la empresa (#/alertas/configurar y #/alertas/geocercas).
 // #/clientes es el panel de EkMira (admins), #/cobros sus cobros con Stripe y #/usuarios los
 // usuarios de la empresa (dueños).
@@ -27,6 +28,7 @@ type AuthState =
 type Route =
   | { page: 'live' }
   | { page: 'operation' }
+  | { page: 'fuel' }
   | { page: 'reports' }
   | { page: 'events' }
   | { page: 'alerts'; tab: AlertsTab }
@@ -42,6 +44,7 @@ function parseHash(hash: string): Route {
   if (hash.startsWith('#/alertas/geocercas')) return { page: 'alerts', tab: 'geofences' }
   if (hash.startsWith('#/alertas')) return { page: 'alerts', tab: 'inbox' }
   if (hash.startsWith('#/operacion')) return { page: 'operation' }
+  if (hash.startsWith('#/combustible')) return { page: 'fuel' }
   if (hash.startsWith('#/clientes')) return { page: 'clients' }
   if (hash.startsWith('#/cobros')) return { page: 'billing' }
   if (hash.startsWith('#/usuarios')) return { page: 'users' }
@@ -127,6 +130,11 @@ export default function App() {
   // que no existe
   if (route.page === 'operation' && auth.user.has_operation) {
     return <OperationsView user={auth.user} onLogout={handleLogout} />
+  }
+
+  // Combustible: también módulo aparte de la BASE
+  if (route.page === 'fuel' && auth.user.has_fuel) {
+    return <FuelView user={auth.user} onLogout={handleLogout} />
   }
 
   if (route.page === 'alerts') {

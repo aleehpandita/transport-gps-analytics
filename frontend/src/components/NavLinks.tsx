@@ -1,14 +1,14 @@
 // Navegación entre las páginas del panel. La página actual se marca y no es enlace.
 // Los enlaces de administración dependen del rol: Clientes y Cobros para el equipo de EkMira,
 // Usuarios para el dueño de una empresa. Operación solo aparece si la empresa contrató
-// ese módulo.
+// ese módulo, y Combustible igual.
 
 import { useEffect, useState } from 'react'
 import { fetchUnreadAlerts, updateTheme, viewAsCompany } from '../lib/apiClient'
 import { applyTheme, currentTheme, type Theme } from '../lib/theme'
 import type { User } from '../types/api'
 
-export type Page = 'live' | 'history' | 'operation' | 'reports' | 'events' | 'alerts' | 'clients' | 'billing' | 'users'
+export type Page = 'live' | 'history' | 'operation' | 'fuel' | 'reports' | 'events' | 'alerts' | 'clients' | 'billing' | 'users'
 
 interface NavLink {
   page: Page
@@ -41,6 +41,15 @@ const LINKS: NavLink[] = [
     icon: 'M9 4h6v3H9z M9 5H6v16h12V5h-3 M9 11h6 M9 15h6',
     // Módulo aparte de la BASE: solo si la empresa lo contrató
     visible: (user) => user.has_operation,
+  },
+  {
+    page: 'fuel',
+    href: '#/combustible',
+    label: 'Combustible',
+    // Bomba de gasolina
+    icon: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16 M3 21h12 M7 8h4 M14 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8l-3-3',
+    // Módulo aparte de la BASE: solo si la empresa lo contrató
+    visible: (user) => user.has_fuel,
   },
   {
     page: 'reports',

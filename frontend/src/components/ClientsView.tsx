@@ -186,7 +186,10 @@ function CompanyDetail({ companyId, currentUserId, onChanged }: { companyId: num
                   .filter(Boolean)
                   .join(' · ')}
               />
-              <Field label="Módulos" value={company.operation_module ? 'BASE + Operación' : 'BASE'} />
+              <Field
+                label="Módulos"
+                value={['BASE', company.operation_module && 'Operación', company.fuel_module && 'Combustible'].filter(Boolean).join(' + ')}
+              />
               <Field label="Estado" value={company.status === 'active' ? 'Activa' : 'Suspendida'} />
               {company.notes && <Field label="Notas" value={company.notes} />}
             </dl>
@@ -414,6 +417,7 @@ function CompanyForm({
     monthly_price: initial?.monthly_price ?? null,
     // Las empresas nuevas empiezan solo con la BASE
     operation_module: initial?.operation_module ?? false,
+    fuel_module: initial?.fuel_module ?? false,
     status: initial?.status ?? 'active',
     notes: initial?.notes ?? '',
   })
@@ -492,6 +496,18 @@ function CompanyForm({
         <span>
           Módulo Operación
           <span className="text-ink-muted"> (servicios detectados, no-shows y predicciones de llegada)</span>
+        </span>
+      </label>
+      <label className="flex cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          checked={data.fuel_module ?? false}
+          onChange={(e) => setData((d) => ({ ...d, fuel_module: e.target.checked }))}
+          className="accent-ok"
+        />
+        <span>
+          Módulo Combustible
+          <span className="text-ink-muted"> (bitácora de cargas, rendimiento y cargas que no cuadran)</span>
         </span>
       </label>
       <label className="flex flex-col gap-1">
