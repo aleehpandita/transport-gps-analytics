@@ -146,6 +146,8 @@ export interface User {
   // Módulo de Operación de la empresa que ve (en "Ver como", la del cliente). Sin él solo
   // tiene la BASE: no ve la pestaña Operación ni las Predicciones de llegada.
   has_operation: boolean
+  // Módulo de Combustible, con la misma regla: sin él no ve la pestaña Combustible
+  has_fuel: boolean
   company: CompanyRef | null
   acting_company: CompanyRef | null // solo admins: la empresa que está viendo como cliente
 }
@@ -173,6 +175,8 @@ export interface AdminVehicle {
   model: string | null
   icon: VehicleIcon
   color: string | null
+  fuel_type: FuelType | null
+  fuel_tank_liters: number | null // tamaño del tanque, para revisar cargas que no caben
   active: boolean
   traccar_device_id: number | null
   last_report_at: string | null
@@ -190,6 +194,7 @@ export interface AdminCompany {
   plan: string | null
   monthly_price: number | null
   operation_module: boolean // contrató el módulo de Operación, además de la BASE
+  fuel_module: boolean // contrató el módulo de Combustible
   status: 'active' | 'suspended'
   notes: string | null
   created_at: string | null
@@ -601,4 +606,31 @@ export interface MyBilling {
   cancel_at_period_end: boolean
   can_manage: boolean
   payments: Pick<BillingPayment, 'id' | 'amount' | 'description' | 'invoice_url' | 'occurred_at'>[]
+}
+
+// Módulo de Combustible: una carga (el ticket de la gasolinera)
+export type FuelType = 'gasoline' | 'diesel'
+
+// over_capacity: más litros de los que caben en el tanque; moving: a la hora del ticket la
+// unidad iba andando; no_gps: no hay posición del GPS cerca de esa hora
+export type FuelCheck = 'over_capacity' | 'moving' | 'no_gps'
+
+export interface FuelLoad {
+  id: number
+  vehicle_id: number
+  vehicle: string | null
+  loaded_at: string // ISO, UTC
+  liters: number
+  amount: number | null
+  price_per_liter: number | null
+  full_tank: boolean
+  odometer_km: number | null
+  station: string | null
+  notes: string | null
+  has_photo: boolean
+  // Posición del GPS más cercana a la hora del ticket
+  gps: { latitude: number; longitude: number; time: string; speed: number; gap_seconds: number } | null
+  checks: FuelCheck[]
+  by: string | null
+  created_at: string | null
 }

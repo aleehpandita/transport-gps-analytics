@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { COLOR_SWATCHES, DEFAULT_VEHICLE_COLOR, ICON_LABEL, vehicleSvg } from '../lib/vehicleIcon'
 import type { VehicleEditInput } from '../lib/apiClient'
-import type { AdminVehicle, VehicleIcon } from '../types/api'
+import type { AdminVehicle, FuelType, VehicleIcon } from '../types/api'
 
 // Una unidad en la tabla de Clientes (admin) o de Mi empresa (dueño). "Editar" abre en la
 // misma fila nombre, placas, tipo de ícono y color en el mapa.
@@ -38,18 +38,29 @@ export function VehicleEditRow({ vehicle: v, busy, columns, onSave, children, ac
   const [plate, setPlate] = useState(v.plate ?? '')
   const [icon, setIcon] = useState<VehicleIcon>(v.icon)
   const [color, setColor] = useState<string | null>(v.color)
+  const [fuelType, setFuelType] = useState<FuelType | ''>(v.fuel_type ?? '')
+  const [tank, setTank] = useState(v.fuel_tank_liters?.toString() ?? '')
 
   function startEdit() {
     setName(v.name)
     setPlate(v.plate ?? '')
     setIcon(v.icon)
     setColor(v.color)
+    setFuelType(v.fuel_type ?? '')
+    setTank(v.fuel_tank_liters?.toString() ?? '')
     setEditing(true)
   }
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const ok = await onSave({ name: name.trim(), plate: plate.trim().toUpperCase() || null, icon, color })
+    const ok = await onSave({
+      name: name.trim(),
+      plate: plate.trim().toUpperCase() || null,
+      icon,
+      color,
+      fuel_type: fuelType || null,
+      fuel_tank_liters: tank.trim() ? Number(tank) : null,
+    })
     if (ok) setEditing(false)
   }
 
@@ -73,6 +84,28 @@ export function VehicleEditRow({ vehicle: v, busy, columns, onSave, children, ac
                   onChange={(e) => setPlate(e.target.value.toUpperCase())}
                   placeholder="ABC123A"
                   className={`${input} uppercase`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-ink-muted">Combustible</span>
+                <select value={fuelType} onChange={(e) => setFuelType(e.target.value as FuelType | '')} className={input}>
+                  <option value="">Sin definir</option>
+                  <option value="gasoline">Gasolina</option>
+                  <option value="diesel">Diésel</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-ink-muted">Tanque (litros)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={10}
+                  max={1500}
+                  step="0.1"
+                  value={tank}
+                  onChange={(e) => setTank(e.target.value)}
+                  placeholder="70"
+                  className={`${input} w-28`}
                 />
               </label>
               {v.imei && <span className="pb-1.5 font-mono text-xs text-ink-muted">IMEI {v.imei}</span>}
