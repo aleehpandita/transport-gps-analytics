@@ -144,7 +144,7 @@ class FuelLoadController extends Controller
             'loaded_at' => [$required, 'date'],
             'liters' => [$required, 'numeric', 'min:1', 'max:2000'],
             'amount' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:200000'],
-            'full_tank' => ['sometimes', 'boolean'],
+            'full_tank' => ['sometimes', 'nullable', 'boolean'], // null = no se sabe si llenaron
             'odometer_km' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:3000000'],
             'station' => ['sometimes', 'nullable', 'string', 'max:120'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:1000'],
@@ -194,7 +194,7 @@ class FuelLoadController extends Controller
             'liters' => (float) $load->liters,
             'amount' => $load->amount !== null ? (float) $load->amount : null,
             'price_per_liter' => $load->pricePerLiter(),
-            'full_tank' => (bool) $load->full_tank,
+            'full_tank' => $load->full_tank, // true, false o null (no se sabe)
             'odometer_km' => $load->odometer_km,
             'station' => $load->station,
             'notes' => $load->notes,

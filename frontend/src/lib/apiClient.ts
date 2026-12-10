@@ -449,7 +449,7 @@ export interface FuelLoadInput {
   loaded_at: string // "2026-12-02T14:05", hora de Cancún
   liters: number
   amount: number | null
-  full_tank: boolean
+  full_tank: boolean | null // null = no se sabe
   odometer_km: number | null
   station: string | null
   notes: string | null
@@ -461,7 +461,8 @@ export function saveFuelLoad(input: FuelLoadInput, id?: number) {
   form.set('vehicle_id', String(input.vehicle_id))
   form.set('loaded_at', input.loaded_at)
   form.set('liters', String(input.liters))
-  form.set('full_tank', input.full_tank ? '1' : '0')
+  // Vacío = no se sabe (null)
+  form.set('full_tank', input.full_tank === null ? '' : input.full_tank ? '1' : '0')
   // Vacío = null para Laravel (ConvertEmptyStringsToNull)
   form.set('amount', input.amount === null ? '' : String(input.amount))
   form.set('odometer_km', input.odometer_km === null ? '' : String(input.odometer_km))

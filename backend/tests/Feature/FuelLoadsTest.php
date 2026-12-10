@@ -244,4 +244,31 @@ class FuelLoadsTest extends TestCase
             ->assertJsonPath('data.fuel_type', 'gasoline')
             ->assertJsonPath('data.fuel_tank_liters', 45);
     }
+
+    public function test_full_tank_is_unknown_unless_someone_says_so(): void
+    {
+        $owner = $this->user(User::ROLE_OWNER, $this->kevs);
+        $base = ['vehicle_id' => $this->kevs1->id, 'loaded_at' => '2026-12-02T14:05', 'liters' => 40];
+
+        // Sin decir nada: no se sabe (antes quedaba como lleno)
+        $this->actingAs($owner)->postJson('/api/fuel-loads', $base)
+            ->assertCreated()
+            ->assertJsonPath('data.full_tank', null);
+
+        $this->actingAs($owner)->postJson('/api/fuel-loads', $base + ['full_tank' => false])
+            ->assertCreated()
+            ->assertJsonPath('data.full_tank', false);
+
+        // Como formulario, "no sé" llega vacío
+        $id = $this->actingAs($owner)
+            ->post('/api/fuel-loads', $base + ['full_tank' => '1'], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.full_tank', true)
+            ->json('data.id');
+
+        $this->actingAs($owner)
+            ->post("/api/fuel-loads/{$id}", ['full_tank' => ''], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.full_tank', null);
+    }
 }

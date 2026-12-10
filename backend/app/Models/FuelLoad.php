@@ -41,7 +41,7 @@ class FuelLoad extends Model
         'gps_latitude' => 'decimal:7',
         'gps_longitude' => 'decimal:7',
         'gps_speed' => 'decimal:1',
-        'full_tank' => 'boolean',
+        'full_tank' => 'boolean', // null = no se sabe si llenaron el tanque
         'odometer_km' => 'integer',
     ];
 

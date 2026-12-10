@@ -623,7 +623,7 @@ export interface FuelLoad {
   liters: number
   amount: number | null
   price_per_liter: number | null
-  full_tank: boolean
+  full_tank: boolean | null // ¿llenaron el tanque? null = no se sabe
   odometer_km: number | null
   station: string | null
   notes: string | null

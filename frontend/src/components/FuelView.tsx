@@ -28,6 +28,13 @@ const CHECK_TEXT: Record<FuelCheck, string> = {
   no_gps: 'Sin posición del GPS cerca de la hora del ticket',
 }
 
+// ¿Llenaron el tanque? null = no se sabe (lo normal cuando quien captura no cargó)
+const FULL_TANK_OPTIONS: { label: string; value: boolean | null }[] = [
+  { label: 'No sé', value: null },
+  { label: 'Sí, lleno', value: true },
+  { label: 'No', value: false },
+]
+
 const litersFmt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 })
 const formatLiters = (l: number) => `${litersFmt.format(l)} L`
 
@@ -201,8 +208,8 @@ export function FuelView({ user, onLogout }: { user: User; onLogout: () => void 
         </Panel>
 
         <p className="text-xs text-ink-muted">
-          Para que el sistema aprenda el consumo de cada unidad: llena siempre el tanque y marca "Tanque lleno". Los litros de
-          una carga de tanque lleno son lo que la unidad gastó desde el llenado anterior.
+          El consumo de cada unidad se calcula sumando sus cargas a lo largo del tiempo: entre más cargas registradas, más
+          preciso. No hace falta llenar el tanque; si alguna vez lo llenan, márcalo y el cálculo se afina.
         </p>
       </main>
     </div>
@@ -230,11 +237,13 @@ function FuelLoadRow({ load, canEdit, onEdit, onDelete }: { load: FuelLoad; canE
           {load.price_per_liter !== null && (
             <span className="text-sm text-ink-muted tabular-nums">{formatMoney(load.price_per_liter)}/L</span>
           )}
-          <span
-            className={`rounded px-1.5 py-0.5 text-xs ${load.full_tank ? 'bg-ok/15 text-ok' : 'bg-surface-raised text-ink-muted'}`}
-          >
-            {load.full_tank ? 'Tanque lleno' : 'Carga parcial'}
-          </span>
+          {load.full_tank !== null && (
+            <span
+              className={`rounded px-1.5 py-0.5 text-xs ${load.full_tank ? 'bg-ok/15 text-ok' : 'bg-surface-raised text-ink-muted'}`}
+            >
+              {load.full_tank ? 'Tanque lleno' : 'Carga parcial'}
+            </span>
+          )}
         </div>
 
         <div className="mt-1 text-sm text-ink-muted">
@@ -302,7 +311,8 @@ function FuelLoadForm({ vehicles, initial, defaultVehicleId, onSaved, onCancel }
   const [loadedAt, setLoadedAt] = useState(() => cancunLocalInput(initial?.loaded_at ?? new Date()))
   const [liters, setLiters] = useState(initial ? String(initial.liters) : '')
   const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount) : '')
-  const [fullTank, setFullTank] = useState(initial?.full_tank ?? true)
+  // null = no se sabe. Por defecto no se sabe: casi nadie llena el tanque en cada carga
+  const [fullTank, setFullTank] = useState<boolean | null>(initial ? initial.full_tank : null)
   const [station, setStation] = useState(initial?.station ?? '')
   const [odometer, setOdometer] = useState(initial?.odometer_km != null ? String(initial.odometer_km) : '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
@@ -393,13 +403,26 @@ function FuelLoadForm({ vehicles, initial, defaultVehicleId, onSaved, onCancel }
         </label>
       </div>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-md border border-line bg-surface-raised px-3 py-3">
-        <input type="checkbox" checked={fullTank} onChange={(e) => setFullTank(e.target.checked)} className="mt-0.5 h-5 w-5 accent-ok" />
-        <span>
-          <span className="font-medium">Tanque lleno</span>
-          <span className="block text-ink-muted">Déjalo marcado si llenaron el tanque. Así el sistema aprende cuánto gasta la unidad.</span>
-        </span>
-      </label>
+      <fieldset className="flex flex-col gap-2 rounded-md border border-line bg-surface-raised px-3 py-3">
+        <legend className="px-1 font-medium">¿Llenaron el tanque?</legend>
+        <div className="flex flex-wrap gap-2" role="radiogroup">
+          {FULL_TANK_OPTIONS.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              role="radio"
+              aria-checked={fullTank === option.value}
+              onClick={() => setFullTank(option.value)}
+              className={`rounded-md border px-4 py-2 ${
+                fullTank === option.value ? 'border-ok bg-ok/15 font-medium text-ok' : 'border-line text-ink-muted hover:bg-surface'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-ink-muted">Si no sabes, déjalo en "No sé". Sirve igual: el consumo se calcula sumando las cargas.</span>
+      </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-1">
